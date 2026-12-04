@@ -3,6 +3,7 @@
 #include "track.h"
 #include <ftw.h>
 #include <string.h>
+#include <strings.h>
 #include "utils.h"
 
 #define TRACK_EXTS ".mkv.mov.mp4"
@@ -13,8 +14,8 @@ static da_t *m_tracks;
 
 // Alphabetical sort by path comparison func.
 static int trackcmp(const void *a, const void *b) {
-    return strcmp(((const track_t*)a)->path,
-                  ((const track_t*)b)->path);
+    return strcasecmp(((const track_t*)a)->path,
+                      ((const track_t*)b)->path);
 }
 
 // Recursive subtree track discovery

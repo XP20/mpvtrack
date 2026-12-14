@@ -13,6 +13,7 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <sys/inotify.h>
+#include <sys/stat.h>
 #define UTILS_IMPL
 #include "utils.h"
 #include "json.h"
@@ -31,6 +32,21 @@ static size_t  m_tready = 0;
 static da_t   *m_tracks;
 static FILE   *m_fp;
 
+// Refresh file pointer if stale
+static void fp_refresh(void) {
+    struct stat st, fst;
+    if (fstat(fileno(m_fp), &fst) || stat(FILENAME, &st))
+        return; // missing
+    if (st.st_ino == fst.st_ino && st.st_dev == fst.st_dev)
+        return; // unchanged
+
+    FILE *nf = fopen(FILENAME, "r+");
+    if (nf == NULL)
+        return; // transient
+    fclose(m_fp);
+    m_fp = nf;
+}
+
 // Handle mpv events
 static void mpv_handle(mpv_ev_t ev, const json_t *msg) {
     if (ev == MPV_PROPERTY_CHANGE) {
@@ -47,6 +63,7 @@ static void mpv_handle(mpv_ev_t ev, const json_t *msg) {
 
         track_t tcurr = ((track_t*)m_tracks->data)[m_itrack];
         tcurr.ppseek = msg->val.obj[i].val->val.num;
+        fp_refresh();
         track_update(tcurr, m_fp);
     } else if (ev == MPV_START_FILE) {
         size_t i = hm_geti(msg->val.obj, "playlist_entry_id");
@@ -58,6 +75,7 @@ static void mpv_handle(mpv_ev_t ev, const json_t *msg) {
             if (eidx > (size_t)m_itrack) {
                 track_t prev = ((track_t*)m_tracks->data)[m_itrack];
                 prev.ppseek = 100.0;
+                fp_refresh();
                 track_update(prev, m_fp);
             }
 
